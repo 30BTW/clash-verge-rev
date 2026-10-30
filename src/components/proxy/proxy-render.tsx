@@ -34,7 +34,7 @@ interface RenderProps {
   stickyed?: boolean
   isChainMode?: boolean
   onLocation: (groupName: string) => void
-  onCheckAll: (groupName: string) => void
+  onCheckAll: (groupName: string, headState?: HeadState) => void
   onHeadState: (groupName: string, patch: Partial<HeadState>) => void
   onChangeProxy: (
     group: IRenderItem['group'],
@@ -180,7 +180,7 @@ const ProxyGroupHeader = (props: RenderProps) => {
         groupName={group.name}
         headState={headState!}
         onLocation={onLocation}
-        onCheckDelay={onCheckAll}
+        onCheckDelay={(name) => onCheckAll(name, headState)}
         onHeadState={onHeadState}
       />
       {!toolsOnLeft && proxyCount}
@@ -271,7 +271,7 @@ export const ProxyRender = memo(function ProxyRender(props: RenderProps) {
         groupName={group.name}
         headState={headState!}
         onLocation={onLocation}
-        onCheckDelay={onCheckAll}
+        onCheckDelay={(name) => onCheckAll(name, headState)}
         onHeadState={onHeadState}
       />
     )
