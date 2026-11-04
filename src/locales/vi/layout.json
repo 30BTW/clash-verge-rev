@@ -6,6 +6,7 @@
         "proxies": "Proxy",
         "profiles": "Cấu hình",
         "connections": "Kết nối",
+        "trafficStats": "Thống kê lưu lượng",
         "rules": "Quy tắc",
         "logs": "Nhật ký",
         "unlock": "Kiểm tra",
