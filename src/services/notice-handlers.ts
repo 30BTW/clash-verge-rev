@@ -232,6 +232,7 @@ const handlers: Record<
       'settings.modals.clashPort.messages.automaticFallbackFailed',
       { error: msg },
     ),
+  info: (msg) => showNotice.info(msg),
 }
 
 export const handleNoticeMessage = (

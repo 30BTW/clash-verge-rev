@@ -1,6 +1,5 @@
-import { alpha, Box, Button, LinearProgress } from '@mui/material'
+import { Alert, alpha, Box, Button } from '@mui/material'
 import type { Update } from '@tauri-apps/plugin-updater'
-import { useLockFn } from 'ahooks'
 import type { Ref } from 'react'
 import { lazy, Suspense, useImperativeHandle, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -8,15 +7,7 @@ import type { Options as ReactMarkdownOptions } from 'react-markdown'
 
 import { BaseDialog, DialogRef } from '@/components/base'
 import { useUpdate } from '@/hooks/use-update'
-import type { DownloadEvent } from '@/services/bindings'
-import {
-  cancelUpdateDownload,
-  installUpdate,
-  restartApp,
-} from '@/services/cmds'
-import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
-import { useSetUpdateState, useUpdateState } from '@/services/states'
 import { openExternalUrl } from '@/utils/open-external-url'
 
 type MarkdownNode = {
@@ -253,24 +244,11 @@ export function UpdateViewer({ ref }: { ref?: Ref<UpdateViewerRef> }) {
   const { t, i18n } = useTranslation()
 
   const [open, setOpen] = useState(false)
-  const updateState = useUpdateState()
-  const setUpdateState = useSetUpdateState()
 
-  const { updateInfo: detectedUpdate, checkUpdate } = useUpdate()
+  const { updateInfo: detectedUpdate } = useUpdate()
   const [refreshedUpdate, setRefreshedUpdate] = useState<Update | null>()
   const updateInfo =
     refreshedUpdate === undefined ? detectedUpdate : refreshedUpdate
-
-  const [download, setDownload] = useState({
-    downloaded: 0,
-    total: 0,
-  })
-  const { downloaded, total } = download
-
-  // Install cannot be cancelled; only the download can.
-  const [installing, setInstalling] = useState(false)
-
-  const progress = total <= 0 ? 0 : Math.min((downloaded / total) * 100, 100)
 
   useImperativeHandle(ref, () => ({
     open: (update) => {
@@ -305,64 +283,6 @@ export function UpdateViewer({ ref }: { ref?: Ref<UpdateViewerRef> }) {
     }
     return updateInfo?.body
   }, [activeLanguage, t, updateInfo])
-
-  const onUpdate = useLockFn(async () => {
-    if (!updateInfo?.body) return
-    if (updateState) return
-    setUpdateState(true)
-    setDownload({ downloaded: 0, total: 0 })
-
-    const onDownloadEvent = (event: DownloadEvent) => {
-      if (event.event === 'Started') {
-        setDownload({ downloaded: 0, total: event.data.contentLength ?? 0 })
-      } else if (event.event === 'Progress') {
-        setDownload((prev) => ({
-          ...prev,
-          downloaded: prev.downloaded + event.data.chunkLength,
-        }))
-      } else if (event.event === 'Finished') {
-        setDownload((prev) => ({
-          ...prev,
-          total: prev.total || prev.downloaded,
-        }))
-      } else if (event.event === 'Installing') {
-        setInstalling(true)
-      }
-    }
-
-    try {
-      const result = await mutate(
-        () => installUpdate(updateInfo.version, onDownloadEvent),
-        {
-          id: 'install-app-update',
-          errorNotice: false,
-        },
-      )
-      if (result.ok && result.value === 'update_changed') {
-        const { data } = await checkUpdate()
-        setRefreshedUpdate(data)
-        if (data) {
-          showNotice.info('settings.modals.update.messages.available')
-        } else {
-          setOpen(false)
-          showNotice.info(
-            'settings.components.verge.advanced.notifications.latestVersion',
-          )
-        }
-      } else if (result.ok && result.value === 'installed') {
-        await mutate(() => restartApp(), {
-          id: 'restart-app',
-          errorNotice: false,
-        })
-      }
-    } catch (err: any) {
-      showNotice.error(err)
-    } finally {
-      setUpdateState(false)
-      setDownload({ downloaded: 0, total: 0 })
-      setInstalling(false)
-    }
-  })
 
   return (
     <BaseDialog
@@ -412,21 +332,19 @@ export function UpdateViewer({ ref }: { ref?: Ref<UpdateViewerRef> }) {
         flexDirection: 'column',
         pb: 1,
       }}
-      okBtn={t('settings.modals.update.actions.update')}
-      cancelBtn={t('shared.actions.cancel')}
-      disableCancel={installing}
+      okBtn="前往 GitHub Release"
+      cancelBtn="知道了"
       onClose={() => setOpen(false)}
-      onCancel={() => {
-        if (updateState) {
-          void mutate(() => cancelUpdateDownload(), {
-            id: 'cancel-update-download',
-            errorNotice: false,
-          }).catch(showNotice.error)
-        }
-        setOpen(false)
+      onCancel={() => setOpen(false)}
+      onOk={() => {
+        openUrlWithNotice(
+          `https://github.com/clash-verge-rev/clash-verge-rev/releases/tag/v${updateInfo?.version}`,
+        )
       }}
-      onOk={onUpdate}
     >
+      <Alert severity="info" sx={{ mb: 1.5, flexShrink: 0 }}>
+        {`上游新版本 v${updateInfo?.version ?? ''} 已就位（仅检查提醒，不会自动下载）。当前为自用维护分支，已禁用应用内覆盖安装，请前往 GitHub 查看变更并按 docs/traffic-stats-porting.md 手动移植编译。`}
+      </Alert>
       <Box
         sx={{
           flex: 1,
@@ -544,7 +462,7 @@ export function UpdateViewer({ ref }: { ref?: Ref<UpdateViewerRef> }) {
         }}
       >
         {open && (
-          <Suspense fallback={<LinearProgress />}>
+          <Suspense fallback={null}>
             <LazyReactMarkdown
               remarkPlugins={remarkPlugins}
               components={MARKDOWN_COMPONENTS}
@@ -554,13 +472,6 @@ export function UpdateViewer({ ref }: { ref?: Ref<UpdateViewerRef> }) {
           </Suspense>
         )}
       </Box>
-      {updateState && (
-        <LinearProgress
-          variant={total > 0 && !installing ? 'determinate' : 'indeterminate'}
-          value={progress}
-          sx={{ mt: 1 }}
-        />
-      )}
     </BaseDialog>
   )
 }

@@ -681,6 +681,7 @@ export type NoticeStatus =
   | 'config_core::change_error'
   | 'mixed_port::fallback'
   | 'mixed_port::fallback_error'
+  | 'info'
 
 export type PendingAction =
   | 'install'

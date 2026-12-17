@@ -1,10 +1,14 @@
-import { Button } from '@mui/material'
-import { useRef } from 'react'
+import { Button, Tooltip } from '@mui/material'
+import { useEffect, useRef } from 'react'
 
-import { DialogRef } from '@/components/base'
 import { useUpdate } from '@/hooks/use-update'
 
-import { UpdateViewer } from '../setting/mods/update-viewer'
+import {
+  UpdateViewer,
+  type UpdateViewerRef,
+} from '../setting/mods/update-viewer'
+
+const PROMPTED_VERSION_KEY = 'custom-update-prompted-version'
 
 interface Props {
   className?: string
@@ -12,25 +16,38 @@ interface Props {
 
 export const UpdateButton = (props: Props) => {
   const { className } = props
-  const viewerRef = useRef<DialogRef>(null)
+  const viewerRef = useRef<UpdateViewerRef>(null)
 
   const { updateInfo } = useUpdate()
+  const available = updateInfo?.available
+  const version = updateInfo?.version
 
-  if (!updateInfo?.available) return null
+  useEffect(() => {
+    if (!available || !version) return
+    if (sessionStorage.getItem(PROMPTED_VERSION_KEY) === version) return
+    sessionStorage.setItem(PROMPTED_VERSION_KEY, version)
+    viewerRef.current?.open()
+  }, [available, version])
+
+  if (!available) return null
 
   return (
     <>
       <UpdateViewer ref={viewerRef} />
 
-      <Button
-        color="error"
-        variant="contained"
-        size="small"
-        className={className}
-        onClick={() => viewerRef.current?.open()}
+      <Tooltip
+        title={`上游已发布 v${updateInfo.version}，点击查看变更（自用分支不会自动下载或覆盖）`}
       >
-        New
-      </Button>
+        <Button
+          color="warning"
+          variant="contained"
+          size="small"
+          className={className}
+          onClick={() => viewerRef.current?.open()}
+        >
+          上游新版
+        </Button>
+      </Tooltip>
     </>
   )
 }
