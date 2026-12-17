@@ -2,18 +2,20 @@
 
 > 本文档面向未来的维护者（人或 AI 会话）：当 Clash Verge Rev 发布新版本、需要把自用功能
 > 重新移植到新版时，按此操作。移植一次约 0.5~2 小时/功能（不含编译）。
-> 最后更新：2026-11-05，基于 v2.5.10（tag c83f7ad5），自用分支 `feature/traffic-stats-v2`。
+> 最后更新：2026-12-17，基于 v2.6.0（tag a5f58a7），自用分支 `feature/traffic-stats-v2.6.0`。
 
-## 自用版包含的功能（全部来自上游未合并的外部 PR 移植）
+## 自用版包含的功能（上游未合并 PR 移植 + 自研改造）
 
 | 功能 | 来源 PR | 落地提交 | 备注 |
 |---|---|---|---|
 | 流量统计页（按域名/进程） | 自研 #8563 | f7f83bd4 + a433a3f4 | 见下文专节 |
 | 筛选后测延迟只测筛选节点 | #8463 | 24443e24 | 零冲突直pick |
-| 连接页右键加分流规则 | #7956 | 25810c7f | 解3处冲突+修本地化重复键 |
 | 节点旁快捷流媒体解锁检测 | #8369 | aa1efffc | UI硬编码中文（自用可接受） |
 | 节点点击显示真实下载速度 | #8479 | 8d6f55a2 + e1ea1d79 | 修4个bug：全局互斥/混合端口/监听器泄漏/死参数 |
 | Windows WiFi 热点共享 TUN | #8550+#8562 | 61248b11 + de631957 | 5处适配；单测来自8562 |
+| 只提醒不下载的自用分支更新提醒 | 自研 | 8594399 | 保留后台定时检查、彻底禁用自动下载和覆盖安装；弹窗+左上角「上游新版」按钮仅打开 GitHub Release 提醒手动维护 |
+
+注：原 `#7956`（连接页右键加分流规则）已由 v2.6.0 官方原生连接详情设置规则取代，不再维护。
 
 评估后**放弃**：#6894（禁用TLS证书校验）；不可得：#6890/#6504/#7660（作者fork已删）。
 第二批移植的 pull 分支缓存在本地 remote-tracking 分支 `pr-8463`/`pr-7956`/`pr-8369`/`pr-8479`/`pr-8550`/`pr-8562`（`git fetch origin pull/N/head:pr-N` 可随时重取）。
@@ -24,6 +26,13 @@
 - **崩溃/强杀时热点会残留**（需去 Windows 设置手动关）
 - 连热点的设备可访问宿主机 192.168.137.1 上开放的端口（Windows ICS 固有行为）
 - 测速说明：点击节点延迟数字=临时切到该节点下载测速（约8-14秒、≤50MB），期间本机流量走被测节点；测速全局互斥
+
+### 自用分支更新提醒（只提醒不下载，提交 8594399）
+- 保留后台定时检查，彻底禁用自动下载和覆盖安装，避免官方更新覆盖自用版
+- 弹窗 + 左上角「上游新版」按钮仅打开 GitHub Release 页面，提醒用户手动维护
+- 涉及文件：`src-tauri/src/core/updater.rs`、`src-tauri/src/core/notify/mod.rs`、
+  `src/services/notice-handlers.ts`、`src/components/setting/mods/update-viewer.tsx`、
+  `src/components/layout/update-button.tsx`
 
 
 ## 功能概览
@@ -112,6 +121,10 @@ export HTTPS_PROXY=http://127.0.0.1:7897 HTTP_PROXY=http://127.0.0.1:7897
 6. **`pnpm i18n:format` 会重排全仓 100+ 语言文件**产生无关 diff，提交时注意只保留本功能相关文件。
 7. **`STARTUP_LANGUAGE_SECTIONS` 是硬编码清单**，新 namespace 必须加入，否则页面显示原始键名。
 8. 中文路径会毁部分工具链，工作区保持 ASCII 路径（G:\clash-verge-rev）。
+9. **v2.6.0 兼容**：上游移除 `smartstring`（改用 `tristr::alias::String`）；`windows 0.101` 的
+   `HSTRING` 需用 `to_string_lossy()` 转换，不能直接当 `String` 用。
+10. **新增 crate 依赖后先更新 `Cargo.lock`**（如 `cargo metadata > /dev/null`），再跑
+    `pnpm gen:contract`——该脚本内部带 `--locked`，否则会因 lock 不同步失败。
 
 ## 与上游的关系
 
