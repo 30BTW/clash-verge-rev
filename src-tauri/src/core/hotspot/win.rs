@@ -405,15 +405,12 @@ impl Session {
         let mut devices = Vec::new();
         if let Ok(clients) = self.manager.GetTetheringClients() {
             for client in clients {
-                let mac = client
-                    .MacAddress()
-                    .map(|address| address.to_string())
-                    .unwrap_or_default();
+                let mac = client.MacAddress().map_or_default(|address| address.to_string_lossy());
                 let mut hosts = Vec::new();
                 if let Ok(names) = client.HostNames() {
                     for name in names {
                         if let Ok(name) = name.DisplayName() {
-                            hosts.push(name.to_string());
+                            hosts.push(name.to_string_lossy());
                         }
                     }
                 }
@@ -605,13 +602,11 @@ fn find_tun_adapter(device: &str) -> Result<AdapterInfo> {
 }
 
 pub(crate) fn tun_adapter_up(device: &str) -> bool {
-    enumerate_adapters()
-        .map(|adapters| {
-            adapters
-                .iter()
-                .any(|adapter| adapter.up && adapter.name.eq_ignore_ascii_case(device))
-        })
-        .unwrap_or(false)
+    enumerate_adapters().is_ok_and(|adapters| {
+        adapters
+            .iter()
+            .any(|adapter| adapter.up && adapter.name.eq_ignore_ascii_case(device))
+    })
 }
 
 pub(crate) fn list_adapters() -> Result<Vec<HotspotAdapter>> {
@@ -659,15 +654,13 @@ const fn is_usable_ipv4(address: &Ipv4Addr) -> bool {
 }
 
 fn ipv4_adapter_baseline() -> HashSet<GUID> {
-    enumerate_adapters()
-        .map(|adapters| {
-            adapters
-                .into_iter()
-                .filter(|adapter| adapter.up && adapter.ipv4.iter().any(is_usable_ipv4))
-                .map(|adapter| adapter.guid)
-                .collect()
-        })
-        .unwrap_or_default()
+    enumerate_adapters().map_or_default(|adapters| {
+        adapters
+            .into_iter()
+            .filter(|adapter| adapter.up && adapter.ipv4.iter().any(is_usable_ipv4))
+            .map(|adapter| adapter.guid)
+            .collect()
+    })
 }
 
 fn parse_guid(text: &str) -> Result<GUID> {

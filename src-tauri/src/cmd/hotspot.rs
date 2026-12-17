@@ -53,7 +53,7 @@ mod platform {
     use crate::config::{Config, IVerge};
     use crate::core::hotspot::{HotspotStartConfig, validate_start_config};
     use clash_verge_logging::{Type, logging};
-    use smartstring::alias::String;
+    use tristr::alias::String;
 
     pub async fn save_hotspot_config(config: HotspotConfigPatch) -> CmdResult<()> {
         let start = HotspotStartConfig {
